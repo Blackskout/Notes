@@ -44,7 +44,7 @@ class CreateNoteViewModel @Inject constructor(
                             content = newContent
                         )
                     } else {
-                        prevState
+                         prevState
                     }
                 }
             }
