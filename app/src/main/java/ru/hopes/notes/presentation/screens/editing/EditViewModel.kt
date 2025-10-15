@@ -1,5 +1,6 @@
 package ru.hopes.notes.presentation.screens.editing
 
+import android.net.Uri
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import dagger.assisted.Assisted
@@ -11,6 +12,8 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import ru.hopes.notes.domain.ContentItem
+import ru.hopes.notes.domain.ContentItem.Image
+import ru.hopes.notes.domain.ContentItem.Text
 import ru.hopes.notes.domain.DeleteNoteUseCase
 import ru.hopes.notes.domain.EditNoteUseCase
 import ru.hopes.notes.domain.GetNoteUseCase
@@ -32,7 +35,12 @@ class EditViewModel @AssistedInject constructor(
         viewModelScope.launch {
             _state.update {
                 val note = getNoteUseCase(noteId)
-                EditNoteState.Editing(note)
+                val content = if (note.content.lastOrNull() !is ContentItem.Text) {
+                    note.content + ContentItem.Text("")
+                } else {
+                    note.content
+                }
+                EditNoteState.Editing(note.copy(content = content))
             }
         }
     }
@@ -48,10 +56,18 @@ class EditViewModel @AssistedInject constructor(
             is EditNoteCommand.InputContent -> {
                 _state.update { prevState ->
                     if (prevState is EditNoteState.Editing) {
-                        val newContent = ContentItem.Text(content = command.content)
-                        val newNote = prevState.note.copy(content = listOf(newContent))
+                        val newContent = prevState.note
+                            .content
+                            .mapIndexed { index, contentItem ->
+                                if (index == command.index && contentItem is ContentItem.Text) {
+                                    contentItem.copy(content = command.content)
+                                } else {
+                                    contentItem
+                                }
+                            }
+                        val newNote = prevState.note.copy(content = newContent)
                         prevState.copy(note = newNote)
-                    } else { //this else block is needed to transition to state Create, if we are going to have another State
+                    } else {
                         prevState
                     }
                 }
@@ -95,6 +111,43 @@ class EditViewModel @AssistedInject constructor(
                     }
                 }
             }
+
+            is EditNoteCommand.AddImage -> {
+                _state.update { prevState ->
+                    if (prevState is EditNoteState.Editing) {
+                        val oldNote = prevState.note
+                        oldNote.content.toMutableList().apply {
+                            val lastItem = last()
+                            if (lastItem is Text && lastItem.content.isBlank()) {
+                                removeAt(lastIndex)
+                            }
+                            add(Image(command.uri.toString()))
+                            add(Text(""))
+                        }.let {
+                            val newNote = oldNote.copy(content = it)
+                            prevState.copy(note = newNote)
+                        }
+                    } else {
+                        prevState
+                    }
+                }
+            }
+
+            is EditNoteCommand.DeleteImage -> {
+                _state.update { prevState ->
+                    if (prevState is EditNoteState.Editing) {
+                        val oldNote = prevState.note
+                        oldNote.content.toMutableList().apply {
+                            removeAt(command.index)
+                        }.let {
+                            val newNote = oldNote.copy(content = it)
+                            prevState.copy(note = newNote)
+                        }
+                    } else {
+                        prevState
+                    }
+                }
+            }
         }
     }
 
@@ -111,13 +164,17 @@ sealed interface EditNoteCommand {
 
     data class InputTitle(val title: String) : EditNoteCommand
 
-    data class InputContent(val content: String) : EditNoteCommand
+    data class InputContent(val content: String, val index: Int) : EditNoteCommand
+
+    data class AddImage(val uri: Uri) : EditNoteCommand
+
+    data class DeleteImage(val index: Int) : EditNoteCommand
+
+    data object Delete : EditNoteCommand
 
     data object Save : EditNoteCommand
 
     data object Back : EditNoteCommand
-
-    data object Delete : EditNoteCommand
 }
 
 sealed interface EditNoteState {
@@ -127,7 +184,7 @@ sealed interface EditNoteState {
     data class Editing(val note: Note) : EditNoteState {
         val isSaveEnabled: Boolean
             get() {
-                return  when {
+                return when {
                     note.title.isBlank() -> false
                     note.content.isEmpty() -> false
                     else -> {

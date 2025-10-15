@@ -1,5 +1,7 @@
 package ru.hopes.notes.presentation.screens.editing
 
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -7,6 +9,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.filled.AddPhotoAlternate
 import androidx.compose.material.icons.outlined.Delete
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
@@ -30,8 +33,8 @@ import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
-import ru.hopes.notes.domain.ContentItem
 import ru.hopes.notes.presentation.screens.editing.EditNoteCommand.InputTitle
+import ru.hopes.notes.presentation.ui.theme.Content
 import ru.hopes.notes.presentation.ui.theme.NotesTheme
 import ru.hopes.notes.presentation.utils.DateFormatter
 
@@ -51,6 +54,15 @@ fun EditNoteScreen(
 //TODO by or .value ...// upd: here we use ".value" because "by" is dynamic and constantly changing and we need current state
     val state = viewModel.state.collectAsState()
     val currentState = state.value
+
+    val imagePicker = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.GetContent(),
+        onResult = { uri ->
+            uri?.let {
+                viewModel.processCommand(EditNoteCommand.AddImage(it))
+            }
+        }
+    )
 
     when (currentState) {
         is EditNoteState.Editing -> {
@@ -72,7 +84,18 @@ fun EditNoteScreen(
                         actions = {
                             Icon(
                                 modifier = Modifier
-                                    .padding(end = 16.dp)
+                                    .clickable {
+                                        imagePicker.launch("image/*")
+                                    }
+                                    .padding(end = 16.dp),
+                                imageVector = Icons.Default.AddPhotoAlternate,
+                                contentDescription = "add photo from gallery",
+                                tint = MaterialTheme.colorScheme.onSurface,
+                            )
+
+                            Icon(
+                                modifier = Modifier
+                                    .padding(end = 24.dp)
                                     .clickable {
                                         viewModel.processCommand(EditNoteCommand.Delete)
                                     },
@@ -129,15 +152,25 @@ fun EditNoteScreen(
                         fontSize = 12.sp,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
-                    currentState.note.content.filterIsInstance<ContentItem.Text>().forEach { contentItem ->
-                        TextContent(
-                            modifier = Modifier.weight(1f),
-                            text = contentItem.content,
-                            onTextChanged = {
-                                viewModel.processCommand(EditNoteCommand.InputContent(it))
-                            }
-                        )
-                    }
+                    Content(
+                        modifier = Modifier
+                            .weight(1f),
+                        content = currentState.note.content,
+                        onDeleteImageClick = {
+                            viewModel.processCommand(
+                                EditNoteCommand.DeleteImage(it)
+                            )
+                        },
+                        onTextChanged = { index, text ->
+                            viewModel.processCommand(
+                                EditNoteCommand.InputContent(
+                                    content = text,
+                                    index = index
+                                )
+                            )
+                        }
+                    )
+
                     Button(
                         modifier = Modifier
                             .padding(horizontal = 8.dp)
