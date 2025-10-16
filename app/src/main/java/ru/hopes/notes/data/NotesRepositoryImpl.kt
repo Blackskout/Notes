@@ -19,13 +19,15 @@ class NotesRepositoryImpl @Inject constructor(
         isPinned: Boolean,
         updatedAt: Long
     ) {
-        val note = Note(0, title, content.processForStorage(), updatedAt, isPinned)
-        val noteDbModel = note.toDbModel()
-        notesDao.addNote(noteDbModel)
+        val processedContent = content.processForStorage()
+        val noteDbModel = NoteDbModel(0, title, updatedAt, isPinned)
+        val noteId = notesDao.addNote(noteDbModel).toInt()
+        val contentItems = processedContent.toContentItemDbModels(noteId)
+        notesDao.addNoteContent(contentItems)
     }
 
     override suspend fun deleteNote(noteId: Int) {
-        val note =notesDao.getNote(noteId).toEntity()
+        val note = notesDao.getNote(noteId).toEntity()
         notesDao.deleteNote(noteId)
 
         note.content
@@ -33,7 +35,7 @@ class NotesRepositoryImpl @Inject constructor(
             .map { it.url }
             .forEach {
                 imageFileManager.deleteImage(it)
-        }
+            }
     }
 
     override suspend fun editNote(note: Note) {
@@ -41,7 +43,7 @@ class NotesRepositoryImpl @Inject constructor(
 
         val oldUrls = oldNote.content.filterIsInstance<ContentItem.Image>().map { it.url }
         val newUrls = note.content.filterIsInstance<ContentItem.Image>().map { it.url }
-        val removedUrls =oldUrls - newUrls
+        val removedUrls = oldUrls - newUrls
 
         removedUrls.forEach {
             imageFileManager.deleteImage(it)
@@ -51,6 +53,8 @@ class NotesRepositoryImpl @Inject constructor(
         val processedNote = note.copy(content = processesContent)
 
         notesDao.addNote(processedNote.toDbModel())
+        notesDao.deleteNoteContent(note.id)
+        notesDao.addNoteContent(processesContent.toContentItemDbModels(note.id))
     }
 
     override fun getAllNotes(): Flow<List<Note>> {
@@ -76,10 +80,12 @@ class NotesRepositoryImpl @Inject constructor(
                     if (imageFileManager.isInternal(contentItem.url)) {
                         contentItem
                     } else {
-                        val internalPath = imageFileManager.copyImageToInternalStorage(contentItem.url)
+                        val internalPath =
+                            imageFileManager.copyImageToInternalStorage(contentItem.url)
                         ContentItem.Image(url = internalPath)
                     }
                 }
+
                 is ContentItem.Text -> contentItem
             }
         }

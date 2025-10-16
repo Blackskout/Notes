@@ -9,6 +9,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
@@ -34,9 +35,11 @@ import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.Preview
@@ -85,7 +88,7 @@ fun NotesScreen(
 
             item {
                 Title(
-                    modifier = Modifier.padding(horizontal = 24.dp), text = "All Notes"
+                    modifier = Modifier.padding(horizontal = 24.dp), text = stringResource(R.string.all_notes)
                 )
             }
 
@@ -108,7 +111,7 @@ fun NotesScreen(
 
             item {
                 Subtitle(
-                    modifier = Modifier.padding(horizontal = 24.dp), text = "Pinned"
+                    modifier = Modifier.padding(horizontal = 24.dp), text = stringResource(R.string.pinned)
                 )
             }
 
@@ -145,7 +148,7 @@ fun NotesScreen(
 
             item {
                 Subtitle(
-                    modifier = Modifier.padding(horizontal = 24.dp), text = "Others"
+                    modifier = Modifier.padding(horizontal = 24.dp), text = stringResource(R.string.others)
                 )
             }
 
@@ -229,22 +232,30 @@ private fun SearchBar(
                 width = 1.dp,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 shape = RoundedCornerShape(10)
-            ), value = query, onValueChange = onQueryChange, placeholder = {
+            ),
+        value = query,
+        onValueChange = onQueryChange,
+        placeholder = {
             Text(
-                text = "Search...", fontSize = 14.sp, color = MaterialTheme.colorScheme.onBackground
+                text = stringResource(R.string.search),
+                fontSize = 14.sp,
+                color = MaterialTheme.colorScheme.onBackground
             )
-        }, colors = TextFieldDefaults.colors(
+        },
+        colors = TextFieldDefaults.colors(
             focusedContainerColor = MaterialTheme.colorScheme.surface,
             unfocusedContainerColor = MaterialTheme.colorScheme.surface,
             focusedIndicatorColor = Color.Transparent,
             unfocusedIndicatorColor = Color.Transparent
-        ), leadingIcon = {
+        ),
+        leadingIcon = {
             Icon(
                 imageVector = Icons.Default.Search,
-                contentDescription = "Search Notes",
+                contentDescription = stringResource(R.string.search_notes),
                 tint = MaterialTheme.colorScheme.onSurface
             )
-        }, shape = RoundedCornerShape(10.dp)
+        },
+        shape = RoundedCornerShape(10.dp)
     )
 }
 
@@ -334,12 +345,21 @@ fun NoteCardWithImage(
                     .fillMaxWidth()
                     .clip(RoundedCornerShape(16.dp)),
                 model = imageUrl,
-                contentDescription = "First image from note",
+                contentDescription = stringResource(R.string.first_image_from_note),
                 contentScale = ContentScale.FillWidth
             )
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
+                    .clip(RoundedCornerShape(16.dp))
+                    .background(
+                        brush = Brush.verticalGradient(
+                            listOf(
+                                Color.Transparent,
+                                MaterialTheme.colorScheme.onSurface.copy(alpha = 0.5f)
+                            )
+                        )
+                    )
                     .padding(16.dp)
                     .align(Alignment.BottomStart)
             ) {
@@ -390,4 +410,22 @@ fun NoteScreenPreview() {
             onAddNoteClick = {}
         )
     }
+}
+
+@Preview
+@Composable
+fun Gradient() {
+    Box(
+        modifier = Modifier
+            .fillMaxSize()
+            .background(
+                brush = Brush.horizontalGradient(
+                    listOf(
+                        Color.Blue,
+                        Color.Green,
+                        Color.Red
+                    )
+                )
+            )
+    )
 }

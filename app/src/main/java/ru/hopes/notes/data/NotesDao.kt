@@ -10,13 +10,21 @@ import kotlinx.coroutines.flow.Flow
 interface NotesDao {
 
     @Query("SELECT * FROM notes ORDER BY updatedAt DESC")
-    fun getAllNote(): Flow<List<NoteDbModel>>
+    fun getAllNote(): Flow<List<NoteWithContentDbModel>>
 
     @Query("SELECT * FROM notes WHERE id == :noteId")
-    suspend fun getNote(noteId: Int): NoteDbModel
+    suspend fun getNote(noteId: Int): NoteWithContentDbModel
 
-    @Query("SELECT * FROM notes WHERE title LIKE '%' || :query || '%' OR content LIKE '%' || :query || '%' ORDER BY updatedAt DESC")
-    fun searchNotes(query: String): Flow<List<NoteDbModel>>
+    @Query(
+        """
+        SELECT DISTINCT notes.* FROM notes JOIN content
+        ON notes.id == content.noteId
+        WHERE title LIKE '%' || :query || '%'
+        OR content LIKE '%' || :query || '%' 
+        ORDER BY updatedAt DESC
+        """
+    )
+    fun searchNotes(query: String): Flow<List<NoteWithContentDbModel>>
 
 
     @Query("DELETE FROM notes WHERE id == :noteId")
@@ -26,7 +34,13 @@ interface NotesDao {
     suspend fun switchPinnedStatus(noteId: Int)
 
     @Insert(onConflict = OnConflictStrategy.REPLACE)
-    suspend fun addNote(noteDpModel: NoteDbModel)
+    suspend fun addNote(noteDpModel: NoteDbModel): Long
 
-    }
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun addNoteContent(content: List<ContentItemDbModel>)
+
+    @Query("DELETE FROM content WHERE noteId == :noteId")
+    suspend fun deleteNoteContent(noteId: Int)
+
+}
 
